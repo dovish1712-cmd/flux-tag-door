@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Flux Tag</title>
+<meta name="theme-color" content="#0d0d12">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+body{margin:0;background:#0d0d12;color:#eee;font:16px -apple-system,system-ui,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center}
+main{padding:24px;max-width:420px}
+h1{font-size:22px;letter-spacing:2px;color:#ff8a3d;margin:0 0 14px}
+p{color:#aaa;line-height:1.5}
+button{margin-top:14px;padding:14px 22px;border-radius:14px;border:0;background:#ff8a3d;color:#111;font-weight:700;font-size:16px}
+ol{text-align:left;color:#ddd;line-height:1.7}
+</style>
+</head>
+<body>
+<main>
+<h1>FLUX TAG</h1>
+<div id="msg"><p>Opening Flux Tag...</p></div>
+</main>
+<script>
+// Fixed door for the Flux Tag phone page (15/12/2026).
+// The laptop's tunnel address changes; the laptop writes the current one to addr.json here.
+// The gate key is never on this site: it sits after # in the phone's own link (never sent to any server)
+// and is kept in this phone's storage.
+const $m = document.getElementById('msg');
+let key = decodeURIComponent(location.hash.slice(1));
+if (key) { try { localStorage.setItem('fluxKey', key) } catch (e) {} }
+else { try { key = localStorage.getItem('fluxKey') || '' } catch (e) {} }
+const save = /[?&]save=1/.test(location.search);
+
+function reach(url, ms) {
+  // no-cors: any answer (even 404 from the gate) means the laptop is reachable
+  return Promise.race([
+    fetch(url + '/icon.png?' + Date.now(), { mode: 'no-cors', cache: 'no-store' }).then(() => true, () => false),
+    new Promise(r => setTimeout(() => r(false), ms))
+  ]);
+}
+
+async function go() {
+  if (!key) { $m.innerHTML = '<p>This phone has no Flux Tag key yet. Open Flux Tag once from the QR code on the laptop.</p>'; return }
+  $m.innerHTML = '<p>Opening Flux Tag...</p>';
+  let a = null;
+  try { a = await fetch('addr.json?' + Date.now(), { cache: 'no-store' }).then(r => r.json()) } catch (e) {}
+  const routes = [];
+  if (a && a.tailscale) routes.push([a.tailscale, 2500]);
+  if (a && a.tunnel) routes.push([a.tunnel, 8000]);
+  for (const [u, ms] of routes) {
+    if (await reach(u, ms)) { location.replace(u + '/k/' + encodeURIComponent(key)); return }
+  }
+  $m.innerHTML = '<p>The laptop does not answer. It may be asleep, off, or just changed its address (that takes about a minute).</p><button onclick="go()">Try again</button>';
+}
+
+if (save) {
+  history.replaceState(null, '', location.pathname + location.hash);   // the icon keeps the plain door link
+  $m.innerHTML = '<p>Save this page to your Home Screen once. After that the icon always opens Flux Tag.</p>' +
+    '<ol><li>Press the Share button in Safari.</li><li>Press Add to Home Screen, then Add.</li></ol>' +
+    '<button onclick="go()">Open Flux Tag now</button>';
+} else go();
+</script>
+</body>
+</html>
